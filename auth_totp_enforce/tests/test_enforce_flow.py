@@ -80,7 +80,7 @@ class TestEnforceFlow(HttpCase):
         self.assertTrue(self.enforced.totp_enabled)
         # We were redirected to standard MFA (still not logged in)
         self.assertNotIn("Set up MFA", response.text)
-        self.assertIn("Authentication Code", response.text)
+        self.assertIn("Enter verification code", response.text)
 
     def test_setup_page_redirects_when_no_partial_session(self):
         # Setup URL without a pre-authenticated session bounce back to login page

@@ -1,8 +1,11 @@
 # Copyright 2026 ForgeFlow S.L.
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 
-from odoo import _, http
+import base64
+
+from odoo import http
 from odoo.http import request
+from odoo.http.session import touch
 
 import odoo.addons.auth_totp.controllers.home
 
@@ -24,9 +27,9 @@ class Home(odoo.addons.auth_totp.controllers.home.Home):
             return request.redirect(
                 self._login_redirect(request.session.uid, redirect=redirect)
             )
-        if not request.session.pre_uid:
+        if not request.session.get("pre_uid"):
             return request.redirect("/web/login")
-        user = request.env["res.users"].sudo().browse(request.session.pre_uid)
+        user = request.env["res.users"].sudo().browse(request.session["pre_uid"])
         if not user._mfa_enforced() or user.totp_enabled:
             return request.redirect("/web/login/totp")
         stored = request.session.get(SESSION_KEY)
@@ -42,11 +45,13 @@ class Home(odoo.addons.auth_totp.controllers.home.Home):
                 # Persist secret, session stays partial and delegate to standard MFA
                 request.env.flush_all()
                 user.invalidate_recordset(["totp_secret", "totp_enabled"])
-                request.session.touch()
+                touch(request.session)
                 return request.redirect(
                     self._login_redirect(user.id, redirect=redirect)
                 )
-            error = _("Verification failed, please double-check the 6-digit code")
+            error = request.env._(
+                "Verification failed, please double-check the 6-digit code"
+            )
         wizard = (
             request.env["auth_totp.wizard"]
             .sudo()
@@ -57,7 +62,7 @@ class Home(odoo.addons.auth_totp.controllers.home.Home):
                 }
             )
         )
-        request.session.touch()
+        touch(request.session)
         return request.render(
             "auth_totp_enforce.auth_totp_setup_form",
             {
@@ -65,7 +70,9 @@ class Home(odoo.addons.auth_totp.controllers.home.Home):
                 "error": error,
                 "redirect": redirect,
                 "secret": secret,
-                "qrcode": wizard.qrcode,
+                "qrcode": (
+                    base64.b64encode(wizard.qrcode).decode() if wizard.qrcode else False
+                ),
                 "url": wizard.url,
             },
         )

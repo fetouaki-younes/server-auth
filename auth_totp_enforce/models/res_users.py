@@ -30,7 +30,7 @@ class ResUsers(models.Model):
         r = super()._mfa_url()
         if r is not None:
             return r
-        if self._mfa_enforced() and not self.totp_enabled:
+        if self._mfa_enforced() and not self.sudo().totp_enabled:
             return "/web/login/totp/setup"
 
     def _generate_totp_setup_secret(self):
